@@ -1,7 +1,11 @@
 // Shared helpers. post() is the only function allowed to change the balance.
-import { STATUS, CHAIR } from '../config.js';
+import { CFG, STATUS, CHAIR } from '../config.js';
 
 export const MIN = 60000, HOUR = 3600000, DAY = 86400000, WEEK = 7 * DAY;
+// Each story has its own clock: at real time pace.r it was pace.g in the game, and it runs SPEED times faster from there.
+export const SPEED = DAY / CFG.clock.dayMs, AWAY = CFG.clock.awayDays * DAY;
+export const gameTime = (s, real) => (s?.pace ? s.pace.g + (real - s.pace.r) * SPEED : real);
+export const realTime = (s, t) => (s?.pace ? s.pace.r + (t - s.pace.g) / SPEED : t);
 export const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const clamp = (n, a = 0, b = 100) => Math.max(a, Math.min(b, n));
 export const sum = (arr, f = (x) => x) => arr.reduce((a, x) => a + f(x), 0);

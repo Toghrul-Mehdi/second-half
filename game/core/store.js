@@ -1,6 +1,6 @@
 // The only entry points for the interface and the server: newGame(), advance() and dispatch().
 import { CFG } from '../config.js';
-import { M, HOUR, addMonths, dayKey, post, charge, note, mood, friends, r2, clamp, nid, ok, no } from './state.js';
+import { M, HOUR, AWAY, gameTime, realTime, addMonths, dayKey, post, charge, note, mood, friends, r2, clamp, nid, ok, no } from './state.js';
 import { int, range } from './rng.js';
 import * as bet from '../engines/betting.js';
 import * as virt from '../engines/virtual.js';
@@ -17,7 +17,7 @@ export const VERSION = 1;
 export function newGame({ name, currency = 'USD', g = 'm', skin = 2, hairColor = 0, seek = 'any', seed, t, tz = 0 }) {
   const s = {
     init: { name, currency, g, skin, hairColor, seek, seed, t, tz },
-    v: VERSION, seed: seed | 0, rng: seed | 0, nid: 1, createdAt: t, simTo: t, tz: clamp(+tz || 0, -14 * HOUR, 14 * HOUR),
+    v: VERSION, seed: seed | 0, rng: seed | 0, nid: 1, createdAt: t, simTo: t, pace: { r: t, g: t }, tz: clamp(+tz || 0, -14 * HOUR, 14 * HOUR),
     currency: CFG.currencies[currency] ? currency : 'USD', name: String(name || 'Alex Reyne').trim().slice(0, 24) || 'Alex Reyne',
     balance: 0, mental: 58, credit: 520, arrears: 0, ledger: [], totals: { in: {}, out: {} }, notes: [], unseen: 0, flags: {}, did: {},
     look: { g: g === 'f' ? 'f' : 'm', skin: clamp(skin | 0, 0, 4), hc: clamp(hairColor | 0, 0, 5), hair: g === 'f' ? 58 : 26, style: g === 'f' ? 'long' : 'side', density: 92, max: 100, beard: 0, bstyle: 'clean' },
@@ -82,9 +82,11 @@ const ACTIONS = {
     const n = s.npcs.find((x) => x.id === id) || (s.love.partner?.id === id ? s.love.partner : null); if (n) n.unread = 0;
     return ok('');
   },
+  // After a very long break the story clock is set back, so nobody returns to years of unpaid bills. It can only slow the story down.
+  rest(s, t, { shift }) { if (!(Number.isSafeInteger(shift) && shift > 0)) return no('Nothing to skip.'); s.pace.g -= shift; return ok(''); },
   ad(s, t, { proof }) {
     if (!proof) return no('The ad was not confirmed.');
-    const d = dayKey(s, t); if (s.ads.day !== d) s.ads = { day: d, n: 0 };
+    const d = dayKey(s, realTime(s, t)); if (s.ads.day !== d) s.ads = { day: d, n: 0 };
     if (s.ads.n >= CFG.ad.perDay) return no('You have used today\'s ads.');
     s.ads.n++; post(s, t, CFG.ad.reward, 'Rewarded ads', 'Thank you for watching'); return ok(`${M(CFG.ad.reward)} added.`);
   },
@@ -110,5 +112,10 @@ export function dispatch(s, a, t) {
   if (!Object.hasOwn(ACTIONS, a?.type)) return no('Unknown action.');
   const res = ACTIONS[a.type](s, t, a); crisis(s, t);
   return res;
+}
+// How much of a long break to leave out. Stories from before the faster clock continue from where they stood.
+export function restNeeded(s, real) {
+  if (!s.pace) { s.pace = { r: real, g: s.simTo }; s.flags.imported = 1; }
+  return Math.max(0, Math.floor(gameTime(s, real) - s.simTo - AWAY));
 }
 export const indicators = (s) => ({ finances: fin.finances(s), mind: Math.round(s.mental), friendship: soc.friendship(s), love: Math.round(s.love.partner?.love ?? 0) });

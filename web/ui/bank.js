@@ -4,14 +4,14 @@ import { net } from '../net.js';
 import { totalDebt, bankLimit, bankRate, instalment, sharkLimit, sharkOwed, TERMS, itemName, pawnOffer } from '../game/engines/finance.js';
 import { itemValue } from '../game/engines/life.js';
 import { ITEMS } from '../game/data/catalog.js';
-import { dayKey } from '../game/core/state.js';
+import { dayKey, realTime } from '../game/core/state.js';
 import { CFG } from '../game/config.js';
 
 const TABS = [['bank', 'Overview'], ['bank/loan', 'Bank loan'], ['bank/shark', 'Loan shark'], ['bank/pawn', 'Pawnshop'], ['bank/ledger', 'Activity']];
 export function bankScreen(s, t) { const [, sub] = app.route.split('/'); return tabs(TABS, sub ? 'bank/' + sub : 'bank') + ({ loan, shark, pawn, ledger }[sub] || overview)(s, t); }
 
 function overview(s, t) {
-  const d = totalDebt(s), used = s.ads.day === dayKey(s, t) ? s.ads.n : 0, open = s.lent.filter((l) => l.st === 'open');
+  const d = totalDebt(s), used = s.ads.day === dayKey(s, realTime(s, t)) ? s.ads.n : 0, open = s.lent.filter((l) => l.st === 'open');
   const why = { bank: (l) => `${(l.rate * 100).toFixed(1)}% a year · ${money(Math.min(l.inst, l.out))} due ${date(l.next)}`, friend: (l) => `No interest · due ${date(l.next)}`, shark: (l) => `${l.missed ? 'Overdue, growing 2% a day' : 'Fixed sum'} · due ${date(l.next)}`, pawn: (l) => `Pledged item is lost after ${date(l.next)}`, online: (l) => `Player loan · due ${date(l.next)}` };
   return `<div class="big"><span>Balance</span><b class="num">${money(s.balance)}</b></div>${card(`<div class="row"><span>Total debt</span><b class="num ${d ? 'neg' : ''}">${money(d)}</b></div>${meter(d / CFG.debtCrisis * 100, d > CFG.debtWarning ? 'low' : 'debt')}<small class="${d > CFG.debtWarning ? 'neg' : 'muted'}">${d > CFG.debtWarning ? `You are close to breaking point. Above ${money(CFG.debtCrisis)} this story ends.` : `Above ${money(CFG.debtCrisis)} of debt, this story ends.`}</small><div class="stats">${stat('Credit score', Math.round(s.credit), s.credit < 450 ? 'neg' : s.credit > 650 ? 'pos' : '')}${stat('Bank would lend', money(bankLimit(s), true))}</div>`)}
 ${s.arrears > 0 ? card(`<div class="row"><div class="grow"><b>Unpaid bills</b><small>Grow by 2% a week</small></div><b class="num neg">${money(s.arrears)}</b></div>${btn('Pay now', doing({ type: 'arrears' }) + (s.balance > 0 ? '' : ' disabled'), 'wide primary')}`) : ''}

@@ -7,8 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openDb } from './db.js';
 import { replay, resultOf, grantOut, Cheat } from './verify.js';
 import { createProvider } from './sports/provider.js';
+import { CFG } from '../game/config.js';
 import { newGame, advance } from '../game/core/store.js';
-import { DAY, r2, sum } from '../game/core/state.js';
+import { DAY, r2, sum, gameTime } from '../game/core/state.js';
 import { netWorth, totalDebt } from '../game/engines/finance.js';
 import { valuation, allBiz } from '../game/engines/business.js';
 
@@ -75,8 +76,8 @@ export function createApp({ dbPath = ':memory:', oddsKey = '', dailyCredits = 15
     },
     'POST loans/answer': ({ id, yes }, me) => db.tx(() => {
       const l = db.get("SELECT * FROM loans WHERE id=? AND lender=? AND status='asked'", +id || 0, me.id); if (!l) fail(404, 'That request is gone.'); if (!yes) { db.run("UPDATE loans SET status='refused' WHERE id=?", l.id); return { ok: true }; }
-      if (spendable(P(me.id)) < l.amount) fail(400, 'Your verified balance is too low.'); const b = P(l.borrower), due = now() + l.days * DAY; db.run("UPDATE loans SET status='open',due_at=? WHERE id=?", due, l.id);
-      grant(me.id, -l.amount, `Lent to ${b.name}`); grant(b.id, l.amount, `Loan from ${me.name}`, { id: 'o' + l.id, who: me.name, amt: l.amount, out: l.amount, next: due }); return { ok: true };
+      if (spendable(P(me.id)) < l.amount) fail(400, 'Your verified balance is too low.'); const b = P(l.borrower), due = now() + l.days * CFG.clock.dayMs; db.run("UPDATE loans SET status='open',due_at=? WHERE id=?", due, l.id);
+      grant(me.id, -l.amount, `Lent to ${b.name}`); grant(b.id, l.amount, `Loan from ${me.name}`, { id: 'o' + l.id, who: me.name, amt: l.amount, out: l.amount, next: gameTime(JSON.parse(b.state), due) }); return { ok: true };
     }),
     'POST loans/repay': ({ id }, me) => db.tx(() => { const l = db.get("SELECT * FROM loans WHERE id=? AND borrower=? AND status='open'", +id || 0, me.id); if (!l) fail(404, 'That loan is closed.'); if (pending(me.id).some((g) => g.loan && JSON.parse(g.loan).id === 'o' + l.id)) fail(400, 'The loan has not arrived yet. Try again in a moment.'); if (!settleLoan(l)) fail(400, 'Your verified balance is too low.'); return { ok: true }; }),
     'GET social': (_, me) => {

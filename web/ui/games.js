@@ -22,7 +22,7 @@ export function gamesScreen(s, t, g) {
   return `<p class="muted pad">Simulated games to pass the time between matches. They use your normal balance. Over many rounds, each returns about 93 to 94 of every 100 staked, so the house wins in the long run.</p>${item('horse', NAME.horse, '8 runners, new odds every race', icon('next'), go('bet/virtual/horse'))}${item('dog', NAME.dogs, '6 dogs, traps 1 to 6', icon('next'), go('bet/virtual/dogs'))}${item('candy', NAME.nova, 'Groups of five burst and cascade', icon('next'), go('bet/virtual/nova'))}
 ${card(`<div class="stats"><div class="stat"><span>Rounds</span><b>${v.n}</b></div><div class="stat"><span>Staked</span><b>${money(v.wagered, true)}</b></div><div class="stat"><span>Result</span><b class="${tone(v.returned - v.wagered)}">${signed(v.returned - v.wagered, true)}</b></div></div>`)}${v.history.slice(0, 12).map((h) => `<div class="row line-row"><span>${NAME[h.game]}<br><small class="muted">${esc(h.info)} · ${date(h.t)} ${time(h.t)}</small></span><b class="num ${tone(h.ret - h.stake)}">${signed(h.ret - h.stake)}</b></div>`).join('')}`;
 }
-FN.runner = (a) => { app.ui.runner = JSON.parse(a); app.render(); };
+FN.runner = (a) => { app.ui.runner = JSON.parse(a); app.refresh(); };
 FN.race = (kind) => app.act({ type: 'race', kind, runner: app.ui.runner.i, stake: +document.getElementById('vstake').value });
 
 // ---- Race drawing ----

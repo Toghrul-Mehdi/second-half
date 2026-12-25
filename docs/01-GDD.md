@@ -1,6 +1,6 @@
 # Game Design Document: Second Half
 
-Working title. Life, betting and business simulator. 2D, menu-driven, real time. All people, companies and addresses are fictional. Vehicle makes and models are real because the brief asks for them.
+Working title. Life, betting and business simulator. 2D, menu-driven, one game day every 10 minutes. All people, companies and addresses are fictional. Vehicle makes and models are real because the brief asks for them.
 
 ## 1. Premise and goal
 You earned 10,000 a month at **Meridian Vale Group** until you were dismissed over a theft you did not commit. You have 10,000 left. Survive, build wealth, and buy Meridian Vale. Buying it raises your status and unlocks the daily betting limit. Play continues forever afterwards.
@@ -18,8 +18,10 @@ The only ending is the **debt crisis**: total debt above 100,000. It is told thr
 | Long term | Business tiers, property, stocks, Meridian Vale |
 
 ## 3. Time
-- 1 real second = 1 game second. There is no skip or acceleration.
-- The world advances in one-hour steps. Closing the app for 5 hours runs 5 steps on return, then shows a "While you were away" summary.
+- One game day lasts 10 real minutes, so the world runs 144 times faster than real time (`CFG.clock` in `game/config.js`). The player cannot skip or change the speed.
+- While the game is closed the world moves on by up to 48 game days (8 real hours), then waits, so a holiday does not end in years of unpaid bills.
+- Rewarded ads are counted per real day. Real matches, if switched on, still take place in real time and are placed on the story's calendar.
+- The world advances in one-hour steps. Closing the app for 5 real minutes runs 12 steps on return, then shows a "While you were away" summary.
 - The clock is corrected against the server when online. If a player winds the device clock forward, game time does not move again until real time catches up, so nothing is gained.
 
 ## 4. Money rules
@@ -78,9 +80,9 @@ Mind below 35: hair thins, friendships fade, anxiety events appear. Therapy cost
 Over 20 decision events. Each has a weight driven by current state, a cooldown, and choices that change money, relationships or future events. Unanswered events resolve themselves after 3 days.
 
 ## 14. Rewarded ads
-500 per completed ad, credited only after the provider confirms. Capped at 3 a day so ads do not replace the economy. Adjustable in `game/config.js`.
+500 per completed ad, credited only after the provider confirms. Capped at 3 per real day so ads do not replace the economy. Adjustable in `game/config.js`.
 
 ## 15. Decisions to confirm with the owner
-1. **Pacing.** In strict real time, Meridian Vale at 5,000,000 takes many months. `game/config.js` holds the price.
+1. **Pacing.** At 10 minutes a day, a game year takes about 61 real hours. Meridian Vale at 5,000,000 takes several game years. `game/config.js` holds the price.
 2. **Boosted odds.** Boosting *average* odds by 5 to 7.5% roughly cancels the bookmaker margin, so skilled players can profit. Intended by the brief.
 3. **Age rating.** Simulated gambling usually means 17+/18+ in app stores and is restricted in some countries.

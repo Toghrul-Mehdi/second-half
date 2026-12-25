@@ -1,6 +1,6 @@
 # Second Half
 
-A life, betting and business simulator in real time. You were dismissed for something you did not do, you have 10,000 left, and one day you will buy that company.
+A life, betting and business simulator where a day passes every 10 minutes. You were dismissed for something you did not do, you have 10,000 left, and one day you will buy that company.
 
 **Play in the browser: https://toghrul-mehdi.github.io/second-half/** (invented matches, no online features)
 

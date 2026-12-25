@@ -1,8 +1,8 @@
 // Boots the game, runs the clock, and turns every click into an action. Screens live in ui/.
 import * as store from './save.js';
-import { net, now, init, syncTime, syncFeed, api } from './net.js';
-import { newGame, advance, dispatch } from './game/core/store.js';
-import { HOUR } from './game/core/state.js';
+import { net, now as realNow, init, syncTime, syncFeed, api } from './net.js';
+import { newGame, advance, dispatch, restNeeded } from './game/core/store.js';
+import { HOUR, DAY, gameTime } from './game/core/state.js';
 import { app, FN, esc, txt, money, signed, tone, toast, sheet, closeSheet, btn, fn, go, time, stat } from './ui/kit.js';
 import { icon, weather, sweetDefs } from './ui/art.js';
 import { home, homeTick } from './ui/home.js';
@@ -17,7 +17,9 @@ const $ = (id) => document.getElementById(id);
 const NAV = [['home', 'Home', 'home'], ['bet', 'Bet', 'bet'], ['life', 'Life', 'life'], ['phone', 'Phone', 'phone'], ['bank', 'Bank', 'bank']];
 const SCREENS = { home, bet: betScreen, life: lifeScreen, phone: phoneScreen, bank: bankScreen };
 let seq = 0, lastRoute = '', lastTickHour = 0, seenNotes = 0;
-export { now };
+// Game time of the open story. Real time stays in net.js.
+const now = () => gameTime(app.s, realNow()); net.toGame = (real) => gameTime(app.s, real);
+function rest() { const s = app.s, shift = restNeeded(s, realNow()), a = { type: 'rest', shift }; if (shift && dispatch(s, a, s.simTo).ok) store.record({ seq: ++seq, t: s.simTo, a }); }
 
 function unread() { const s = app.s; return s.npcs.reduce((a, n) => a + (n.unread ? 1 : 0), 0) + (s.love.partner?.unread ? 1 : 0) + s.npcs.filter((n) => n.want && !n.ended).length; }
 app.render = () => {
@@ -42,7 +44,7 @@ app.go = (r) => { app.route = r; app.render(); if (r === 'phone/alerts' && app.s
 
 // Applies a player action, writes it to the journal and saves.
 app.act = (a, quiet) => {
-  const s = app.s, t = Math.max(now(), s.simTo), res = dispatch(s, a, t);
+  rest(); const s = app.s, t = Math.max(now(), s.simTo), res = dispatch(s, a, t);
   if (res.ok) store.record({ seq: ++seq, t, a });
   store.save(s, seq); app.render();
   if (!quiet && !res.race && !res.nova && !(res.ok && a.type === 'answer')) toast(res.msg, !res.ok);
@@ -54,22 +56,27 @@ app.act = (a, quiet) => {
 app.reset = async () => { await store.wipe(); seq = 0; app.s = null; app.slip = []; app.route = 'home'; net.me = null; closeSheet(); app.render(); };
 app.begin = async (o) => {
   await store.wipe(); net.me = null; await syncTime().catch(() => {});
-  app.s = newGame({ ...o, seed: crypto.getRandomValues(new Int32Array(1))[0], t: now(), tz: -new Date().getTimezoneOffset() * 60000 });
+  app.s = newGame({ ...o, seed: crypto.getRandomValues(new Int32Array(1))[0], t: realNow(), tz: -new Date().getTimezoneOffset() * 60000 });
   seq = 0; seenNotes = app.s.notes.length; await store.save(app.s, seq); app.route = 'home'; app.render();
 };
-app.replace = async (state, at) => { app.s = state; seq = at; await store.trimJournal(1e15); await store.save(state, seq); app.render(); };
-app.now = now;
+app.replace = async (state, at) => { app.s = state; seq = at; await store.trimJournal(1e15); rest(); await store.save(state, seq); app.render(); };
+app.now = now; app.refresh = refresh;
 Object.defineProperty(app, 'seq', { get: () => seq });
 
 // ---- The world moves on ----
 function tick() {
   const s = app.s; if (!s || s.ended) return;
-  const t = now(), before = s.bets.active.length, noteKey = s.notes[0];
+  rest(); const t = now(), before = s.bets.active.length, noteKey = s.notes[0];
   if (t > s.simTo) advance(s, t);
   const hour = Math.floor(t / HOUR), changed = hour !== lastTickHour || before !== s.bets.active.length || noteKey !== s.notes[0]; lastTickHour = hour;
   if (s.ended) { store.save(s, seq); closeSheet(); return app.render(); }
-  if (changed) { store.save(s, seq); notify(s, noteKey); const typing = $('main').contains(document.activeElement) && document.activeElement.matches('input,textarea,select'); if (!typing) app.render(); }
+  if (changed) { store.save(s, seq); notify(s, noteKey); const typing = $('main').contains(document.activeElement) && document.activeElement.matches('input,textarea,select'), playing = app.ui.novaBusy || $('stage').querySelector('.race'); if (!typing && !playing) refresh(); }
   document.querySelectorAll('[data-clock]').forEach((e) => { e.textContent = time(t); }); if (app.route === 'home' || app.route === 'bet/mine') homeTick(s, t);
+}
+// Redraws because time passed, not because the player did something: whatever was filled in stays filled in.
+function refresh() {
+  const kept = [...$('main').querySelectorAll('input')].map((e) => (e.type === 'radio' ? e.checked && `input[name="${e.name}"][value="${CSS.escape(e.value)}"]` : e.id && ['#' + e.id, e.value])).filter(Boolean); app.render();
+  for (const k of kept) { const e = $('main').querySelector(typeof k === 'string' ? k : k[0]); if (e) { if (typeof k === 'string') e.checked = true; else e.value = k[1]; } }
 }
 function notify(s, prev) {
   const fresh = []; for (const n of s.notes) { if (n === prev) break; fresh.push(n); } if (!fresh.length) return;
@@ -77,10 +84,10 @@ function notify(s, prev) {
 }
 function snapshot(s) { return { t: s.simTo, bal: s.balance, in: { ...s.totals.in }, out: { ...s.totals.out }, ev: s.events.pending.length, hist: s.bets.stats.n }; }
 function awaySummary(a, s) {
-  const gone = s.simTo - a.t; if (gone < HOUR || s.ended) return;
+  const gone = s.simTo - a.t; if (gone < DAY || s.ended) return;
   const diff = (x, y) => Object.keys(x).map((k) => [k, x[k] - (y[k] || 0)]).filter((r) => r[1] > 0.005), inn = diff(s.totals.in, a.in), out = diff(s.totals.out, a.out);
   const h = Math.floor(gone / HOUR), row = ([k, v], g) => `<div class="row line-row"><span>${esc(k)}</span><b class="${g > 0 ? 'pos' : 'neg'}">${signed(v * g)}</b></div>`;
-  sheet(`<h2>While you were away</h2><p class="muted">${h < 48 ? `${h} hour${h > 1 ? 's' : ''}` : `${Math.round(h / 24)} days`} passed.</p>${inn.length || out.length ? inn.map((r) => row(r, 1)).join('') + out.map((r) => row(r, -1)).join('') : '<p>No money came in or went out.</p>'}<div class="row line-row total"><span>Change</span><b class="${tone(s.balance - a.bal)}">${signed(s.balance - a.bal)}</b></div>${s.events.pending.length ? `<p>${s.events.pending.length} decision${s.events.pending.length > 1 ? 's' : ''} waiting on the home screen.</p>` : ''}${btn('Continue', fn('closeSheet'), 'wide primary')}`);
+  sheet(`<h2>While you were away</h2><p class="muted">${h < 48 ? `${h} hours` : `${Math.round(h / 24)} days`} passed.</p>${inn.length || out.length ? inn.map((r) => row(r, 1)).join('') + out.map((r) => row(r, -1)).join('') : '<p>No money came in or went out.</p>'}<div class="row line-row total"><span>Change</span><b class="${tone(s.balance - a.bal)}">${signed(s.balance - a.bal)}</b></div>${s.events.pending.length ? `<p>${s.events.pending.length} decision${s.events.pending.length > 1 ? 's' : ''} waiting on the home screen.</p>` : ''}${btn('Continue', fn('closeSheet'), 'wide primary')}`);
 }
 // Asks the server for real results of matches we have bets on.
 async function results() {

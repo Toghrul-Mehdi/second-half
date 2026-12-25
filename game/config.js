@@ -1,5 +1,7 @@
 // Every balance number that shapes the economy. Change here, then run `npm run balance`.
 export const CFG = {
+  // One game day lasts dayMs of real time. After a long break the world catches up by at most awayDays, then waits.
+  clock: { dayMs: 10 * 60000, awayDays: 48 },
   startBalance: 10000,
   currencies: { AZN: '₼', USD: '$', EUR: '€' },
   debtCrisis: 100000,

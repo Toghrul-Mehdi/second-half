@@ -9,7 +9,7 @@ import { CFG } from '../game/config.js';
 const TABS = [['bet/football', 'Football'], ['bet/basketball', 'Basketball'], ['bet/tennis', 'Tennis'], ['bet/champions', 'Champions'], ['bet/virtual', 'Virtual'], ['bet/mine', 'My bets']];
 const picked = (f, k) => app.slip.some((l) => l.f === f && l.pick === k);
 const odd = (f, k, l) => (f.odds[k] ? `<button class="odd" aria-pressed="${picked(f.id, k)}" ${fn('pick', { f: f.id, k })}><small>${esc(l)}</small><b class="num">${f.odds[k].toFixed(2)}</b></button>` : '');
-function banner(t) { const [c, l, d] = badge(t); return `<div class="feed ${c}"><b>${l}</b><span>${d}</span></div>`; }
+function banner(t) { const [c, l, d] = badge(); return `<div class="feed ${c}"><b>${l}</b><span>${d}</span></div>`; }
 
 export function betScreen(s, t) {
   const [, sub = 'football', a] = app.route.split('/'), cur = 'bet/' + sub, nav = tabs(TABS, cur);

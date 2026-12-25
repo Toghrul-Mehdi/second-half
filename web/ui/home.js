@@ -3,7 +3,7 @@ import { icon, portrait, scene } from './art.js';
 import { live, net } from '../net.js';
 import * as store from '../save.js';
 import { indicators } from '../game/core/store.js';
-import { status, yearOf } from '../game/core/state.js';
+import { status, yearOf, SPEED } from '../game/core/state.js';
 import { EVENTS } from '../game/engines/events.js';
 import { netWorth } from '../game/engines/finance.js';
 import { goalProgress } from '../game/engines/business.js';
@@ -33,8 +33,8 @@ function decisions(s, t) {
   return s.events.pending.map((p) => { const e = EVENTS[p.key]; return card(`<div class="row"><span class="chip hot">${icon(e.icon)}</span><h2 class="grow">${txt(e.title(p.ctx))}</h2></div><p>${txt(e.text(p.ctx))}</p><div class="stack">${e.ch.map((c, i) => btn(label(c, p.ctx), doing({ type: 'answer', id: p.id, i }) + (c.cost && c.cost(p.ctx) > s.balance ? ' disabled' : ''), 'wide')).join('')}</div><small class="muted">Decide within ${left(p.exp - t)}, or it is decided for you.</small>`, 'event'); }).join('');
 }
 export function home(s, t) {
-  const act = s.bets.active.slice().sort((a, b) => a.legs[0].start - b.legs[0].start), g = goalProgress(s), low = t < s.simTo - 90000;
-  return `${idCard(s, t)}${low ? card(`<p>${icon('clock', 18)} Your device clock ran ahead earlier. The world continues when real time catches up, in ${left(s.simTo - t)}.</p>`) : ''}${decisions(s, t)}
+  const act = s.bets.active.slice().sort((a, b) => a.legs[0].start - b.legs[0].start), g = goalProgress(s), low = t < s.simTo - 90000 * SPEED;
+  return `${idCard(s, t)}${low ? card(`<p>${icon('clock', 18)} Your device clock ran ahead earlier. The world continues when real time catches up, in ${left((s.simTo - t) / SPEED)}.</p>`) : ''}${decisions(s, t)}
 ${head(`Active bets${act.length ? ` (${act.length})` : ''}`, btn(act.length ? 'All bets' : 'Place a bet', go(act.length ? 'bet/mine' : 'bet'), 'ghost'))}${act.length ? `<div class="boards" data-x="boards">${act.map((b) => board(b, t)).join('')}</div>` : '<p class="muted pad">No open bets. Scores of your matches appear here while they are played.</p>'}
 ${card(s.company.owned ? `<div class="row"><span class="chip gold">${icon('crown')}</span><div class="grow"><b>${CFG.company.name} is yours</b><small>Set your daily betting limit and keep building.</small></div>${btn('Manage', go('life/business/company'), 'ghost')}</div>` : `<div class="row"><span class="chip gold">${icon('crown')}</span><div class="grow"><b>Buy ${CFG.company.name}</b><small>The company that threw you out. Price ${money(CFG.company.price, true)}</small></div>${btn('Look', go('life/business/company'), 'ghost')}</div>${meter(g * 100, 'goldm')}<small class="muted num">${(g * 100).toFixed(2)}% of the price in net worth</small>`)}
 ${head('Look after yourself', btn('All', fn('wellbeing'), 'ghost'))}<div class="quick" data-x="quick">${ACTIVITIES.map((a) => tile(s, t, a)).join('')}</div>
@@ -51,7 +51,7 @@ FN.settings = () => {
   const s = app.s, t = app.now(), n = window.Notification?.permission;
   sheet(`<h2>Settings</h2><h3>Your progress</h3><p class="muted">Saved automatically on this device after every action, with two older copies in reserve.</p><div class="pair">${btn('Download backup', fn('exportSave'))}${btn('Restore backup', fn('importSave'))}</div><input type="file" id="file" accept="application/json,.json" hidden>
 <h3>Notifications</h3>${n === undefined ? '<p class="muted">Not supported by this browser.</p>' : n === 'granted' ? '<p>Allowed. You will be told about results and events while the game is open in the background.</p>' : n === 'denied' ? '<p class="muted">Blocked in your browser settings.</p>' : btn('Allow notifications', fn('allowNotes'), 'wide')}
-<h3>Clock</h3><p class="muted">${net.up ? 'Checked against the server.' : 'Offline, using the device clock.'} ${t < s.simTo - 90000 ? `The world waits ${left(s.simTo - t)} for real time to catch up.` : ''}</p><h3>Start over</h3>${btn('Delete this story and begin again', fn('restart'), 'wide danger')}<p class="muted">All money in this game is imaginary. If real betting is causing you trouble, please talk to someone you trust or a local support service.</p>`);
+<h3>Clock</h3><p class="muted">${net.up ? 'Checked against the server.' : 'Offline, using the device clock.'} One game day lasts ${Math.round(CFG.clock.dayMs / 60000)} minutes. While the game is closed the world moves on by up to ${CFG.clock.awayDays} days, then waits for you. ${t < s.simTo - 90000 * SPEED ? `The world waits ${left((s.simTo - t) / SPEED)} for real time to catch up.` : ''}</p><h3>Start over</h3>${btn('Delete this story and begin again', fn('restart'), 'wide danger')}<p class="muted">All money in this game is imaginary. If real betting is causing you trouble, please talk to someone you trust or a local support service.</p>`);
 };
 FN.allowNotes = async () => { await Notification.requestPermission(); FN.settings(); };
 FN.exportSave = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(store.pack(app.s, 1, Date.now()))], { type: 'application/json' })); a.download = 'second-half-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Backup downloaded.'); };

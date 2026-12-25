@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, advance, dispatch, indicators } from '../game/core/store.js';
-import { HOUR, DAY, addMonths, r2, sum } from '../game/core/state.js';
+import { newGame, advance, dispatch, indicators, restNeeded } from '../game/core/store.js';
+import { HOUR, DAY, addMonths, r2, sum, gameTime, realTime } from '../game/core/state.js';
 import { CFG } from '../game/config.js';
 import { testUpcoming, testFixture, testLive, testOutrights } from '../game/data/testfeed.js';
 import { legLimit, makeLeg, makeOutrightLeg, legOutcome, combine } from '../game/engines/betting.js';
@@ -185,4 +185,14 @@ test('a refused action never changes the game, so the journal stays complete', a
     for (const type of actionTypes) { const c = clone(s), r = dispatch(c, { type, id, amt: [50, 500, 5000][i % 3], stake: [5, 5000][i % 2], months: 12, weeks: 2, n: 3, sym: 'NVLT', biz: 'kiosk', kind: ['horse', 'walk', 'flowers', 'bike', 'h1'][i % 5], runner: 1, topic: 'hi', cut: 'crop', pct: 10, legs: [] }, t); if (!r.ok) { checked++; assert.deepEqual(c, clone(s), type); } }
   }
   assert.ok(checked > 1000);
+});
+
+test('one game day lasts ten real minutes', () => {
+  const s = game(), M10 = 10 * 60000; assert.equal(gameTime(s, T0 + M10) - T0, DAY); assert.equal(realTime(s, T0 + DAY), T0 + M10); assert.equal(restNeeded(s, T0 + 8 * HOUR), 0); assert.ok(restNeeded(s, T0 + 9 * HOUR) > 0);
+});
+test('ads are counted per real day', () => {
+  const s = game(), ad = (t) => dispatch(s, { type: 'ad', proof: 'x' }, t).ok; for (let i = 0; i < CFG.ad.perDay; i++) assert.ok(ad(T0)); assert.equal(ad(T0 + 3 * DAY), false, 'three game days are half an hour'); assert.ok(ad(gameTime(s, T0 + DAY)));
+});
+test('a story from before the faster clock continues where it stood', () => {
+  const s = game(); advance(s, T0 + 2 * DAY); delete s.pace; const real = T0 + 5 * DAY; assert.equal(restNeeded(s, real), 0); assert.equal(gameTime(s, real), T0 + 2 * DAY); assert.equal(gameTime(s, real + 60000), T0 + 2 * DAY + 2.4 * HOUR);
 });
