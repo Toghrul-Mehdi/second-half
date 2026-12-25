@@ -3,6 +3,7 @@ import { r2, post, charge, pay, note, clamp, nid, ok, no, mood, WEEK } from '../
 import { normal, pick } from '../core/rng.js';
 import { BUSINESSES, BIZ_NAMES } from '../data/catalog.js';
 import { netWorth } from './finance.js';
+import { earn } from './career.js';
 
 export const typeOf = (b) => (b.type === 'company' ? CFG.company : BUSINESSES.find((x) => x.id === b.type));
 const scale = (b) => 1 + 0.35 * (b.level - 1);
@@ -25,7 +26,7 @@ export function businessHour(s, t) {
   if (!allBiz(s).length) return;
   const d = dailyTotals(s);
   post(s, t, d.revenue / 24, 'Business income', 'Business revenue', true);
-  charge(s, t, d.costs / 24, 'Business costs', 'Business costs and salaries', true);
+  charge(s, t, d.costs / 24, 'Business costs', 'Business costs and salaries', true); earn(s, 'biz', r2(d.revenue / 24) - r2(d.costs / 24));
 }
 export function businessDaily(s, t) {
   for (const b of allBiz(s)) {
@@ -39,7 +40,7 @@ export function buyBusiness(s, t, { biz: type }) {
   if (s.businesses.length >= 40) return no('You cannot manage more than 40 businesses.');
   if (type === 'holding' && s.businesses.length < 5) return no('A holding company needs five other businesses first.');
   if (!pay(s, t, c.price, 'Business purchases', `Bought: ${c.name}`)) return no('Not enough money.');
-  s.businesses.push({ id: nid(s), type, name: `${pick(s, BIZ_NAMES)} ${c.name}`, level: 1, health: 1, t });
+  s.businesses.push({ id: nid(s), type, name: `${pick(s, BIZ_NAMES)} ${c.name}`, level: 1, health: 1, t, paid: c.price });
   mood(s, 4);
   return ok(`${c.name} is yours.`);
 }
@@ -49,26 +50,26 @@ export function expandBusiness(s, t, { id }) {
   const b = findBiz(s, id); if (!b) return no('You do not own that business.');
   if (b.level >= 5) return no('It cannot grow any further.');
   if (!pay(s, t, expandCost(b), 'Business purchases', `Expanded: ${b.name}`)) return no('Not enough money.');
-  b.level++; return ok(`${b.name} grew to level ${b.level}.`);
+  b.paid = r2(b.paid + expandCost(b)); b.level++; return ok(`${b.name} grew to level ${b.level}.`);
 }
 export const promoCost = (b) => r2(typeOf(b).revenue * scale(b) * 0.004);
 export function promoteBusiness(s, t, { id }) {
   const b = findBiz(s, id); if (!b) return no('You do not own that business.');
   if (t - (b.promo || 0) < WEEK) return no('You already ran a campaign this week.');
   if (!pay(s, t, promoCost(b), 'Business costs', `Campaign: ${b.name}`)) return no('Not enough money.');
-  b.promo = t; b.health = clamp(b.health + 0.08, 0.6, 1.3); return ok('The campaign is running.');
+  earn(s, 'biz', -promoCost(b)); b.promo = t; b.health = clamp(b.health + 0.08, 0.6, 1.3); return ok('The campaign is running.');
 }
 export function sellBusiness(s, t, { id }) {
   const b = s.businesses.find((x) => x.id === id); if (!b) return no('You cannot sell that.');
   if (b.type !== 'holding' && s.businesses.some((x) => x.type === 'holding') && s.businesses.length <= 6) return no('Your holding company needs at least five businesses under it.');
   s.businesses = s.businesses.filter((x) => x !== b);
-  post(s, t, valuation(b) * 0.92, 'Business sales', `Sold: ${b.name}`);
+  const got = r2(valuation(b) * 0.92); post(s, t, got, 'Business sales', `Sold: ${b.name}`); earn(s, 'biz', got - (b.paid ?? got));
   return ok(`${b.name} was sold.`);
 }
 export function buyCompany(s, t) {
   const c = CFG.company; if (s.company.owned) return no('You already own it.');
   if (!pay(s, t, c.price, 'Business purchases', `Bought: ${c.name}`)) return no('Not enough money.');
-  s.company = { owned: true, id: 'company', type: 'company', name: c.name, level: 1, health: 1, t };
+  s.company = { owned: true, id: 'company', type: 'company', name: c.name, level: 1, health: 1, t, paid: c.price };
   if (!s.limits.daily) s.limits.daily = 1000;
   mood(s, 40); note(s, t, 'crown', `${c.name} belongs to you. Your name has been cleared.`);
   s.flags.epilogue = 1;

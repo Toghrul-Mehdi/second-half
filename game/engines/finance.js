@@ -5,6 +5,7 @@ import { valuation, netYear } from './business.js';
 import { carValue, itemValue } from './life.js';
 import { ITEMS } from '../data/catalog.js';
 import { endFriend } from './social.js';
+import { earn } from './career.js';
 
 export const totalDebt = (s) => r2(sum(s.loans, (l) => l.out) + s.arrears);
 export function assets(s) {
@@ -137,7 +138,7 @@ function sharkMissed(s, t, l) {
   if (l.missed < 2 || !(free.length || s.vehicles.length)) { note(s, t, 'alert', 'You missed Mr. Grell\'s deadline. 15% was added, and it now grows every day.'); return; }
   const car = s.vehicles.length && (!free.length || chance(s, 0.35));
   const x = car ? s.vehicles[0] : free[Math.floor(R(s) * free.length)], v = car ? carValue(x) : itemValue(x);
-  if (car) s.vehicles.shift(); else s.items = s.items.filter((i) => i !== x);
+  if (car) { s.vehicles.shift(); earn(s, 'cars', v * 0.6 - (x.paid ?? v)); } else s.items = s.items.filter((i) => i !== x);
   l.out = r2(Math.max(0, l.out - v * 0.6));
   note(s, t, 'alert', `Mr. Grell's men took your ${car ? `${x.make} ${x.model}` : itemName(x).toLowerCase()} as part payment.`);
   if (!l.out) close(s, t, l);

@@ -17,9 +17,12 @@ virtual{cards,history,wagered,returned}
 home, rent, properties[], vehicles[], items[], market
 businesses[], company, stocks{list,holdings}
 npcs[], love{partner,pool,ex}, chats{npcId:[]}, tips[], lent[]
+net{cars,bets,stocks,biz}, title, titled{}   -- status title
 loans[], arrears, events{pending,log,cool,queue,next}, notes[], ended
 ```
 Money is stored in currency units rounded to cents, and only `post()` may change `balance`.
+
+Businesses and vehicles also keep `paid`, the purchase price, for the net earnings of a sale.
 
 ## On the server (SQLite)
 ```sql

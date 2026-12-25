@@ -3,6 +3,7 @@ import { r2, post, pay, charge, note, mood, clamp, sum, HOUR, WEEK, yearOf, addM
 import { int, range, normal, pick } from '../core/rng.js';
 import { RENTALS, HOMES, CARS, ITEMS } from '../data/catalog.js';
 import { totalDebt } from './finance.js';
+import { earn } from './career.js';
 
 // ---- Vehicles: value depends on make, model, year and damage ----
 const soundValue = (v) => CARS[v.model_id].base * Math.max(0.06, 0.88 ** Math.max(0, v.now - v.year)) * (1 - Math.min(0.3, v.accidents * 0.08));
@@ -19,16 +20,17 @@ export function buyCar(s, t, { id }) {
   const v = s.market.cars.find((x) => x.id === id); if (!v) return no('That car has been sold.');
   if (s.vehicles.length >= 12) return no('Your garage is full.');
   if (!pay(s, t, askPrice(v), 'Vehicles', `Bought: ${v.make} ${v.model}`)) return no('Not enough money.');
+  v.paid = askPrice(v);
   s.market.cars = s.market.cars.filter((x) => x !== v); s.vehicles.push(v); mood(s, 3); return ok(`The ${v.model} is yours.`);
 }
 export function sellCar(s, t, { id }) {
   const v = s.vehicles.find((x) => x.id === id); if (!v) return no('You do not own that car.');
-  s.vehicles = s.vehicles.filter((x) => x !== v); post(s, t, carValue(v) * 0.95, 'Vehicles', `Sold: ${v.make} ${v.model}`); return ok('Car sold.');
+  s.vehicles = s.vehicles.filter((x) => x !== v); const got = r2(carValue(v) * 0.95); post(s, t, got, 'Vehicles', `Sold: ${v.make} ${v.model}`); earn(s, 'cars', got - (v.paid ?? got)); return ok('Car sold.');
 }
 export function fixCar(s, t, { id }) {
   const v = s.vehicles.find((x) => x.id === id); if (!v || !repairCost(v)) return no('Nothing to repair.');
   if (!pay(s, t, repairCost(v), 'Vehicles', `Repair: ${v.make} ${v.model}`)) return no('Not enough money.');
-  v.damage = 0; return ok('Repaired.');
+  earn(s, 'cars', -repairCost(v)); v.damage = 0; return ok('Repaired.');
 }
 export function crash(v, dmg) { v.damage = clamp(v.damage + dmg); v.accidents++; }
 

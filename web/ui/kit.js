@@ -1,6 +1,7 @@
 // Shared interface helpers. Screens return HTML strings; app.js handles every click through data attributes.
 import { CFG } from '../game/config.js';
 import { icon } from './art.js';
+import { lang, locale, day, LANGS } from '../i18n.js';
 export const app = { s: null, route: 'home', slip: [], stake: '', ui: {}, act: null, render: null };
 export const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const sym = () => CFG.currencies[app.s?.currency || 'USD'];
@@ -23,9 +24,10 @@ export const tabs = (items, cur) => `<div class="tabs" role="tablist">${items.ma
 export const stat = (l, v, cls = '') => `<div class="stat"><span>${l}</span><b class="${cls}">${v}</b></div>`;
 export const empty = (t, action = '') => `<div class="empty"><p>${t}</p>${action}</div>`;
 export const item = (ic, title, sub, right = '', attrs = '') => `<${attrs ? 'button' : 'div'} class="item" ${attrs}><span class="chip">${ic.startsWith('<') ? ic : icon(ic)}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${right ? `<span class="end">${right}</span>` : ''}</${attrs ? 'button' : 'div'}>`;
+export const languages = () => `<div class="seg langs">${Object.entries(LANGS).map(([k, l]) => `<button ${fn('lang', k)} aria-pressed="${k === lang}" lang="${k}" translate="no">${l}</button>`).join('')}</div>`;
 export const back = (r, title) => `<div class="row back"><button class="icon-btn" ${go(r)} aria-label="Back">${icon('back')}</button><h2>${title}</h2></div>`;
-export const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export const date = (t, y) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
+export const time = (t) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+export const date = (t, y) => day(t, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
 export const dayName = (t, now) => when(t, now, true);
 export function when(t, now, bare) { const d = Math.floor((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5 + 0.5); return `${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : date(t)}${bare ? '' : ` ${time(t)}`}`; }
 export function left(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440)} days`; }

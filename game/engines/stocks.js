@@ -2,6 +2,7 @@ import { CFG } from '../config.js';
 import { r2, post, pay, note, ok, no } from '../core/state.js';
 import { normal, chance, range, pick } from '../core/rng.js';
 import { STOCKS } from '../data/catalog.js';
+import { earn } from './career.js';
 
 const Y = 365 * 24;
 export const info = (sym) => STOCKS.find((x) => x.sym === sym);
@@ -47,6 +48,6 @@ export function sellStock(s, t, { sym, n }) {
   n = Math.floor(+n); const q = quote(s, sym), h = s.stocks.holdings[sym];
   if (!q || !h || !(n > 0) || n > h.n) return no('You do not own that many.');
   const part = r2(h.cost * n / h.n); h.n -= n; h.cost = r2(h.cost - part); if (!h.n) delete s.stocks.holdings[sym];
-  const got = r2(n * q.p * (1 - CFG.stockFee)); post(s, t, got, 'Stocks', `Sold ${n} ${sym}`);
+  const got = r2(n * q.p * (1 - CFG.stockFee)); post(s, t, got, 'Stocks', `Sold ${n} ${sym}`); earn(s, 'stocks', got - part);
   return ok(`Sold ${n} ${sym}.`, { profit: r2(got - part) });
 }

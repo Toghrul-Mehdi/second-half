@@ -2,6 +2,7 @@ import { CFG } from '../config.js';
 import { M, r2, post, pay, mood, sum, dayKey, status, note, nid, ok, no, clamp } from '../core/state.js';
 import { testFixture, testResult, testOutright } from '../data/testfeed.js';
 import { netWorth } from './finance.js';
+import { earn } from './career.js';
 
 export const activeStake = (s) => sum(s.bets.active, (b) => b.stake);
 export const bankroll = (s) => r2(s.balance + activeStake(s));
@@ -94,6 +95,7 @@ export function settleBet(s, b, at) {
   b.settled = at;
   b.res = lost ? 'lost' : live.length ? 'won' : 'void';
   b.ret = lost ? 0 : live.length ? payout(b.stake, combine(live)) : b.stake;
+  earn(s, 'bets', b.ret - b.stake);
   const name = b.legs.length > 1 ? `${b.legs.length}-fold accumulator` : b.legs[0].label;
   if (b.ret) post(s, at, b.ret, 'Betting', b.res === 'void' ? `Stake returned: ${name}` : `Won: ${name}`);
   if (b.res !== 'void') {

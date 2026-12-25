@@ -196,3 +196,29 @@ test('ads are counted per real day', () => {
 test('a story from before the faster clock continues where it stood', () => {
   const s = game(); advance(s, T0 + 2 * DAY); delete s.pace; const real = T0 + 5 * DAY; assert.equal(restNeeded(s, real), 0); assert.equal(gameTime(s, real), T0 + 2 * DAY); assert.equal(gameTime(s, real + 60000), T0 + 2 * DAY + 2.4 * HOUR);
 });
+
+// ---- Status title ----
+test('the title follows cumulative net earnings, not revenue', () => {
+  const s = game(); assert.equal(s.title, null, 'nobody has a title before earning anything'); s.balance = 1e6; let t = T0;
+  // Selling the first car at once loses the dealer's cut, so it is a loss although money came in.
+  assert.ok(dispatch(s, { type: 'carSell', id: s.vehicles[0].id }, t).ok); assert.ok(s.net.cars < 0); assert.equal(s.title, null);
+  assert.ok(dispatch(s, { type: 'stockBuy', sym: 'NVLT', n: 100 }, t).ok); assert.equal(s.net.stocks, 0, 'holding shares earns nothing yet');
+  const q = s.stocks.list.find((x) => x.sym === 'NVLT'), cost = s.stocks.holdings.NVLT.cost; q.p = r2(q.p * 2); const before = s.balance;
+  assert.ok(dispatch(s, { type: 'stockSell', sym: 'NVLT', n: 100 }, t).ok); assert.equal(s.net.stocks, r2(s.balance - before - cost)); assert.equal(s.title, 'stocks');
+  assert.ok(dispatch(s, { type: 'bizBuy', biz: 'hotel' }, t).ok); assert.equal(s.net.biz, 0, 'the purchase is set against the sale');
+  while (s.net.biz <= s.net.stocks && t < T0 + 200 * DAY) advance(s, t += DAY); assert.equal(s.title, 'biz', 'changes by itself');
+  const b = s.businesses[0], op = s.net.biz, paid = b.paid, bal = s.balance; dispatch(s, { type: 'bizSell', id: b.id }, t); assert.equal(s.net.biz, r2(op + s.balance - bal - paid)); 
+});
+test('bets count when settled: return minus stake, virtual rounds included', () => {
+  const s = game(); let won = 0; for (let i = 0; i < 40; i++) { const bal = s.balance, r = dispatch(s, { type: 'race', kind: 'dogs', runner: i % 6, stake: 5 }, T0); if (r.ok) won = r2(won + s.balance - bal); } assert.equal(s.net.bets, won);
+  const f = testUpcoming('football', T0, 6)[0]; assert.ok(dispatch(s, { type: 'bet', legs: [{ f: f.id, src: 'test', pick: 'home' }], stake: 10 }, T0).ok); assert.equal(s.net.bets, won, 'an open bet does not count'); advance(s, f.end + HOUR); const h = s.bets.history[0]; assert.equal(s.net.bets, r2(won + h.ret - h.stake));
+});
+test('older stories get their earnings rebuilt from the lifetime totals', () => {
+  const s = game(); s.balance = 1e5; s.events.next = T0 + 900 * DAY; dispatch(s, { type: 'bizBuy', biz: 'cafe' }, T0); dispatch(s, { type: 'stockBuy', sym: 'ORCA', n: 5 }, T0); advance(s, T0 + 20 * DAY); const now = { ...s.net }; delete s.net; delete s.title; s.businesses.forEach((b) => delete b.paid); s.vehicles.forEach((v) => delete v.paid);
+  advance(s, T0 + 20 * DAY + 1); assert.equal(s.net.stocks, now.stocks); assert.ok(Math.abs(s.net.biz - now.biz) < 0.05); assert.equal(s.net.bets, now.bets);
+});
+test('story chapters come once and buying the company does not end the story', () => {
+  const s = game(); s.balance = 6e6; let t = T0; assert.ok(dispatch(s, { type: 'company' }, t).ok); assert.equal(s.ended, null); const seen = {};
+  for (let d = 0; d < 400; d++) { advance(s, t += DAY); s.balance = Math.max(s.balance, 1e5); for (const p of s.events.pending.slice()) { if (p.key.startsWith('st')) seen[p.key] = (seen[p.key] || 0) + 1; dispatch(s, { type: 'answer', id: p.id, i: 0 }, t); } }
+  assert.equal(s.ended, null); assert.equal(seen.stSorn, 1); assert.equal(seen.stGuard, 1); assert.equal(seen.stOffer, undefined);
+});

@@ -5,8 +5,9 @@ import { pick, chance, int, range, weighted } from '../core/rng.js';
 import { addFriend, lendTo, endFriend } from './social.js';
 import { crash, repairCost } from './life.js';
 import { valuation, allBiz, typeOf } from './business.js';
-import { totalDebt } from './finance.js';
+import { totalDebt, netWorth } from './finance.js';
 import { CFG } from '../config.js';
+import { earn } from './career.js';
 
 const fr = (s, f = () => true) => friends(s).filter(f);
 const who = (n) => ({ npc: n.id, name: n.name.split(' ')[0], full: n.name });
@@ -16,6 +17,7 @@ const biz = (s) => pick(s, allBiz(s));
 const bizC = (b) => ({ biz: b.id, bname: b.name });
 const B = (s, c) => allBiz(s).find((b) => b.id === c.biz);
 const lift = (b, d) => { if (b) b.health = clamp(b.health + d, 0.6, 1.3); };
+const once = (s, key, ready) => (ready && !s.events.cool[key] ? 9 : 0);
 const car = (s, c) => s.vehicles.find((v) => v.id === c.car);
 
 export const EVENTS = {
@@ -52,8 +54,8 @@ export const EVENTS = {
     icon: 'alert', queued: 1, ok: (s, c) => car(s, c) && !N(s, c)?.ended, on: (s, t, c) => { const v = car(s, c); crash(v, c.dmg); c.fix = repairCost(v); },
     title: (c) => `${c.name} crashed your car`, text: (c) => `Nobody was hurt, but the ${c.cname} is badly dented. Repairs would cost ${M(c.fix)}, and the car is worth less now.`,
     ch: [
-      { l: 'Ask for half', f: (s, t, c) => { const n = N(s, c), h = r2(c.fix / 2); if (n.cash >= h && chance(s, 0.35 + n.rel * 0.6)) { n.cash -= h; post(s, t, h, 'Vehicles', `${c.name} paid towards repairs`); level(s, n, -1); return `${c.name} pays ${M(h)} and apologises.`; } level(s, n, -6 - n.tmp * 6); return `${c.name} says there is no money. You argue.`; } },
-      { l: 'Demand all of it', f: (s, t, c) => { const n = N(s, c); level(s, n, -10 - n.tmp * 8); if (n.cash >= c.fix && chance(s, 0.2 + n.rel * 0.6)) { n.cash -= c.fix; post(s, t, c.fix, 'Vehicles', `${c.name} paid for repairs`); return `${c.name} pays in full. The mood is cold.`; } if (n.level < 15) endFriend(s, t, n, 'If money matters more to you than people, fine.'); return `${c.name} refuses.`; } },
+      { l: 'Ask for half', f: (s, t, c) => { const n = N(s, c), h = r2(c.fix / 2); if (n.cash >= h && chance(s, 0.35 + n.rel * 0.6)) { n.cash -= h; post(s, t, h, 'Vehicles', `${c.name} paid towards repairs`); earn(s, 'cars', h); level(s, n, -1); return `${c.name} pays ${M(h)} and apologises.`; } level(s, n, -6 - n.tmp * 6); return `${c.name} says there is no money. You argue.`; } },
+      { l: 'Demand all of it', f: (s, t, c) => { const n = N(s, c); level(s, n, -10 - n.tmp * 8); if (n.cash >= c.fix && chance(s, 0.2 + n.rel * 0.6)) { n.cash -= c.fix; post(s, t, c.fix, 'Vehicles', `${c.name} paid for repairs`); earn(s, 'cars', c.fix); return `${c.name} pays in full. The mood is cold.`; } if (n.level < 15) endFriend(s, t, n, 'If money matters more to you than people, fine.'); return `${c.name} refuses.`; } },
       { l: 'Let it go', f: (s, t, c) => { level(s, N(s, c), 6); return `"You are a better friend than I deserve," says ${c.name}.`; } },
     ],
   },
@@ -61,12 +63,12 @@ export const EVENTS = {
     icon: 'car', w: (s) => (s.vehicles.length ? 0.8 : 0), cd: 35, mk: (s) => { const v = pick(s, s.vehicles); return { car: v.id, cname: `${v.make} ${v.model}`, dmg: int(s, 6, 28) }; },
     on: (s, t, c) => { crash(car(s, c), c.dmg); c.fix = repairCost(car(s, c)); },
     title: () => 'Accident at a junction', text: (c) => `A van clipped your ${c.cname} and drove away. You are fine. The repair would cost ${M(c.fix)}.`,
-    ch: [{ l: 'Repair it now', cost: (c) => c.fix, f: (s, t, c) => { const v = car(s, c); if (v) v.damage = 0; return 'The garage does a tidy job.'; } }, { l: 'Leave the damage', f: (s) => { mood(s, -1); return 'It still drives. You can repair it later under Vehicles.'; } }],
+    ch: [{ l: 'Repair it now', net: 'cars', cost: (c) => c.fix, f: (s, t, c) => { const v = car(s, c); if (v) v.damage = 0; return 'The garage does a tidy job.'; } }, { l: 'Leave the damage', f: (s) => { mood(s, -1); return 'It still drives. You can repair it later under Vehicles.'; } }],
   },
   breakdown: {
     icon: 'wrench', w: (s) => (s.vehicles.some((v) => v.now - v.year > 8) ? 1 : 0), cd: 40, mk: (s) => { const v = s.vehicles.find((x) => x.now - x.year > 8); return { car: v.id, cname: v.model, amt: int(s, 90, 340) }; },
     title: (c) => `The ${c.cname} will not start`, text: (c) => `The mechanic wipes her hands. "Starter motor. ${M(c.amt)} and it runs again."`,
-    ch: [{ l: 'Pay for the repair', cost: (c) => c.amt, f: () => 'It starts at the first turn of the key.' }, { l: 'Patch it yourself', f: (s, t, c) => { const v = car(s, c); if (v) v.damage = clamp(v.damage + 14); return 'It runs, but it sounds wrong. The value has dropped.'; } }],
+    ch: [{ l: 'Pay for the repair', net: 'cars', cost: (c) => c.amt, f: () => 'It starts at the first turn of the key.' }, { l: 'Patch it yourself', f: (s, t, c) => { const v = car(s, c); if (v) v.damage = clamp(v.damage + 14); return 'It runs, but it sounds wrong. The value has dropped.'; } }],
   },
   rentUp: {
     icon: 'home', w: (s) => (s.home.own ? 0 : 0.5), cd: 120, mk: (s) => ({ old: s.home.rent, rent: Math.round(s.home.rent * range(s, 1.05, 1.1)) }),
@@ -84,22 +86,22 @@ export const EVENTS = {
   flood: {
     icon: 'biz', w: (s) => (allBiz(s).length ? 1.1 : 0), cd: 25, mk: (s) => { const b = biz(s); return { ...bizC(b), amt: r2(typeOf(b).price * range(s, 0.015, 0.05)) }; },
     title: (c) => `Burst pipe at ${c.bname}`, text: (c) => `The floor is under water. Fixing it properly costs ${M(c.amt)}. Otherwise business will suffer.`,
-    ch: [{ l: 'Fix it properly', cost: (c) => c.amt, f: () => 'You reopen the next morning.' }, { l: 'Mop up and hope', f: (s, t, c) => { lift(B(s, c), -0.15); return 'Customers notice the smell. Revenue drops.'; } }],
+    ch: [{ l: 'Fix it properly', net: 'biz', cost: (c) => c.amt, f: () => 'You reopen the next morning.' }, { l: 'Mop up and hope', f: (s, t, c) => { lift(B(s, c), -0.15); return 'Customers notice the smell. Revenue drops.'; } }],
   },
   buzz: {
     icon: 'biz', w: (s) => (allBiz(s).length ? 1.1 : 0), cd: 25, mk: (s) => { const b = biz(s); return { ...bizC(b), amt: r2(typeOf(b).revenue / 365 * range(s, 1, 3)) }; },
     title: (c) => `${c.bname} is the talk of the town`, text: (c) => `A popular reviewer loved it. You took ${M(c.amt)} more than usual.`,
-    ch: [{ l: 'Share it with the staff', f: (s, t, c) => { post(s, t, c.amt / 2, 'Unexpected income', `Strong week: ${c.bname}`); lift(B(s, c), 0.13); return 'The team works harder than ever.'; } }, { l: 'Keep it all', f: (s, t, c) => { post(s, t, c.amt, 'Unexpected income', `Strong week: ${c.bname}`); lift(B(s, c), 0.05); return 'A very good week.'; } }],
+    ch: [{ l: 'Share it with the staff', f: (s, t, c) => { post(s, t, c.amt / 2, 'Unexpected income', `Strong week: ${c.bname}`); earn(s, 'biz', c.amt / 2); lift(B(s, c), 0.13); return 'The team works harder than ever.'; } }, { l: 'Keep it all', f: (s, t, c) => { post(s, t, c.amt, 'Unexpected income', `Strong week: ${c.bname}`); earn(s, 'biz', c.amt); lift(B(s, c), 0.05); return 'A very good week.'; } }],
   },
   wages: {
     icon: 'users', w: (s) => (allBiz(s).length ? 0.8 : 0), cd: 40, mk: (s) => { const b = biz(s); return { ...bizC(b), amt: r2(typeOf(b).salaries * range(s, 0.01, 0.03)) }; },
     title: (c) => `Staff at ${c.bname} want a bonus`, text: (c) => `They have a point: it was a hard season. A fair bonus would be ${M(c.amt)} in total.`,
-    ch: [{ l: 'Pay the bonus', cost: (c) => c.amt, f: (s, t, c) => { lift(B(s, c), 0.07); return 'Morale is up.'; } }, { l: 'Promise it for later', f: (s, t, c) => { lift(B(s, c), -0.03); s.flags.promise = (s.flags.promise || 0) + 1; return 'They have heard that before.'; } }, { l: 'Refuse', f: (s, t, c) => { lift(B(s, c), -0.09); return 'Two people hand in their notice.'; } }],
+    ch: [{ l: 'Pay the bonus', net: 'biz', cost: (c) => c.amt, f: (s, t, c) => { lift(B(s, c), 0.07); return 'Morale is up.'; } }, { l: 'Promise it for later', f: (s, t, c) => { lift(B(s, c), -0.03); s.flags.promise = (s.flags.promise || 0) + 1; return 'They have heard that before.'; } }, { l: 'Refuse', f: (s, t, c) => { lift(B(s, c), -0.09); return 'Two people hand in their notice.'; } }],
   },
   offer: {
     icon: 'biz', w: (s) => (s.businesses.some((b) => b.type !== 'holding') ? 0.5 : 0), cd: 60, mk: (s) => { const b = pick(s, s.businesses.filter((x) => x.type !== 'holding')); return { ...bizC(b), amt: r2(valuation(b) * range(s, 1.08, 1.22)) }; },
     title: (c) => `An offer for ${c.bname}`, text: (c) => `An investor will pay ${M(c.amt)} today, more than it is worth on paper.`,
-    ch: [{ l: 'Sell', f: (s, t, c) => { const b = B(s, c); if (!b) return 'It is no longer yours to sell.'; if (s.businesses.some((x) => x.type === 'holding') && s.businesses.length <= 6) return 'Your holding company cannot spare it. You decline.'; s.businesses = s.businesses.filter((x) => x !== b); post(s, t, c.amt, 'Business sales', `Sold: ${b.name}`); return 'You shake hands.'; } }, { l: 'Keep it', f: () => 'The investor leaves a card.' }],
+    ch: [{ l: 'Sell', f: (s, t, c) => { const b = B(s, c); if (!b) return 'It is no longer yours to sell.'; if (s.businesses.some((x) => x.type === 'holding') && s.businesses.length <= 6) return 'Your holding company cannot spare it. You decline.'; s.businesses = s.businesses.filter((x) => x !== b); post(s, t, c.amt, 'Business sales', `Sold: ${b.name}`); earn(s, 'biz', c.amt - (b.paid ?? c.amt)); return 'You shake hands.'; } }, { l: 'Keep it', f: () => 'The investor leaves a card.' }],
   },
   birthday: {
     icon: 'heart', w: (s) => (s.love.partner ? 0.9 : 0), cd: 200, mk: (s) => ({ name: s.love.partner.name.split(' ')[0], amt: s.balance > 5000 ? 180 : 60 }),
@@ -137,6 +139,32 @@ export const EVENTS = {
     icon: 'crown', queued: 1, ok: (s) => !s.company.owned, title: () => 'Meridian Vale wants to settle', text: (c) => `Their lawyers offer ${M(c.amt)} if you keep the records to yourself.`,
     ch: [{ l: 'Take the money', f: (s, t, c) => { post(s, t, c.amt, 'Unexpected income', 'Settlement'); mood(s, -2); return 'The money is real. So is the silence.'; } }, { l: 'Refuse. You want the company', f: (s) => { mood(s, 12); s.flags.refused = 1; return 'You hang up first. That felt good.'; } }],
   },
+  // ---- The road back to Meridian Vale. Each chapter happens once, when the story is ready for it. ----
+  stGuard: {
+    icon: 'crown', w: (s, t) => once(s, 'stGuard', t - s.createdAt > 2 * DAY), cd: 1e6, mk: () => ({}), title: () => 'The man who carried your box',
+    text: () => '"Teodor, from the front desk. I wrote every visitor in my log that week. On the night the money moved, you had signed out at six."',
+    ch: [{ l: 'Ask him to keep the log safe', f: (s) => { s.flags.log = 1; mood(s, 6); return '"It is in my locker. Nobody ever looks in there." For the first time in weeks, someone is on your side.'; } }, { l: 'Tell him to stay out of trouble', f: (s) => { mood(s, 2); return '"As you wish. But I know what I saw."'; } }],
+  },
+  stOffer: {
+    icon: 'crown', w: (s) => once(s, 'stOffer', !s.company.owned && netWorth(s) > 40000), cd: 1e6, mk: () => ({}), title: () => 'Lunch with Victor Sorn',
+    text: () => 'The finance director of Meridian Vale orders for you both. "Come back. Half the salary. You sign a page that says it was a mistake of yours, and we all move on."',
+    ch: [{ l: 'Ask why he is so nervous', f: (s) => { s.flags.sorn = 1; mood(s, 5); return 'He folds his napkin twice. "Who says I am nervous?" You have your answer.'; } }, { l: 'Leave him with the bill', f: (s) => { mood(s, 8); return 'You walk out into the sun. He is still holding the pen.'; } }, { l: 'Say you will think about it', f: (s) => { mood(s, -3); return 'You think about it all night. In the morning you tear the page in half.'; } }],
+  },
+  stPress: {
+    icon: 'crown', w: (s) => once(s, 'stPress', !s.company.owned && !!(s.flags.evidence || s.flags.log) && netWorth(s) > 200000), cd: 1e6, mk: () => ({}), title: () => 'A reporter has questions',
+    text: () => '"Mara Quill, Elara Courier. Three people lost their jobs the year you did. Same story, same signature. Will you talk to me?"',
+    ch: [{ l: 'Tell her everything', f: (s) => { s.flags.press = 1; mood(s, 10); s.credit = clamp(s.credit + 20, 300, 850); return 'The article runs on Sunday. On Monday two old colleagues write to say they are sorry.'; } }, { l: 'Not until you own the company', f: (s) => { mood(s, 3); return '"Then I will wait," she says. "I am good at waiting."'; } }],
+  },
+  stBoard: {
+    icon: 'crown', w: (s) => once(s, 'stBoard', !s.company.owned && netWorth(s) > 1500000), cd: 1e6, mk: () => ({}), title: () => 'A call from the board',
+    text: () => '"Helena Marsh, board of Meridian Vale. We are losing people faster than money. If someone serious made an offer, I would not stand in the way."',
+    ch: [{ l: 'Tell her the offer is coming', f: (s) => { s.flags.board = 1; mood(s, 7); return '"Good," she says. "Bring your own chair. The old one squeaks."'; } }, { l: 'Ask what she knew back then', f: (s) => { mood(s, 2); return 'A long silence. "Not enough. And I did not ask. I have to live with that."'; } }],
+  },
+  stSorn: {
+    icon: 'crown', w: (s) => once(s, 'stSorn', s.company.owned), cd: 1e6, mk: () => ({}), title: () => 'Victor Sorn is waiting outside your office',
+    text: () => 'The transfers carry his signature. He looks smaller than you remember. "What happens now?"',
+    ch: [{ l: 'Hand the records to the prosecutor', f: (s) => { mood(s, 8); if (s.company.owned) lift(s.company, 0.05); return 'He is led past the front desk. Teodor holds the door, as he does for everyone.'; } }, { l: 'Let him resign and tell the truth', f: (s) => { mood(s, 5); if (s.company.owned) lift(s.company, 0.08); return 'He reads it aloud to the whole staff. It takes four minutes.'; } }, { l: 'Keep him where you can see him', f: (s) => { mood(s, -4); if (s.company.owned) lift(s.company, -0.06); return 'The staff notice. Nobody says anything, which says enough.'; } }],
+  },
   newFriend: {
     icon: 'users', w: (s) => (friends(s).length < 4 ? 3 : friends(s).length < 8 ? 0.7 : 0), cd: 15, mk: (s) => ({ place: pick(s, ['the bus stop', 'a café', 'the launderette', 'the park']) }), title: () => 'A conversation with a stranger', text: (c) => `You get talking at ${c.place}, and an hour is gone.`,
     ch: [{ l: 'Swap numbers', f: (s, t) => { const n = addFriend(s, t, int(s, 28, 45)); say(s, t, n.id, 'Nice talking to you earlier. This is my number.'); mood(s, 3); return `${n.name} is now in your contacts.`; } }, { l: 'Say goodbye', f: () => 'You never learn their name.' }],
@@ -170,7 +198,7 @@ export function eventsHour(s, t) {
   for (const q of s.events.queue.slice()) if (t >= q.at) { s.events.queue = s.events.queue.filter((x) => x !== q); spawn(s, t, q.key, q.ctx); }
   if (t < s.events.next || s.events.pending.length >= 3) return;
   s.events.next = t + int(s, 9, 30) * HOUR;
-  const pool = Object.entries(EVENTS).filter(([k, e]) => !e.queued && t - (s.events.cool[k] || -1e15) > e.cd * DAY && !s.events.pending.some((p) => p.key === k)).map(([k, e]) => [k, +e.w(s) || 0]).filter((x) => x[1] > 0);
+  const pool = Object.entries(EVENTS).filter(([k, e]) => !e.queued && t - (s.events.cool[k] || -1e15) > e.cd * DAY && !s.events.pending.some((p) => p.key === k)).map(([k, e]) => [k, +e.w(s, t) || 0]).filter((x) => x[1] > 0);
   const total = pool.reduce((a, x) => a + x[1], 0);
   if (!pool.length || !chance(s, Math.min(1, total / 5))) return;
   const [key] = weighted(s, pool, (x) => x[1]); spawn(s, t, key, EVENTS[key].mk(s));
@@ -181,6 +209,7 @@ function resolve(s, t, p, i, auto) {
   if (missing) { s.events.pending = s.events.pending.filter((x) => x !== p); return ok('That no longer matters.'); }
   const cost = c.cost ? c.cost(p.ctx) : 0;
   if (cost && !pay(s, t, cost, 'Life events', e.title(p.ctx))) return no('Not enough money for that.');
+  if (cost && c.net) earn(s, c.net, -cost);
   s.events.pending = s.events.pending.filter((x) => x !== p);
   const out = c.f(s, t, p.ctx);
   s.events.log.unshift({ t, key: p.key, title: e.title(p.ctx), did: typeof c.l === 'function' ? c.l(p.ctx) : c.l, out, ...(auto ? { auto: 1 } : {}) });

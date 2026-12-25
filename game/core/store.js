@@ -10,6 +10,7 @@ import * as stk from '../engines/stocks.js';
 import * as life from '../engines/life.js';
 import * as soc from '../engines/social.js';
 import * as ev from '../engines/events.js';
+import { ensure, retitle, zero } from '../engines/career.js';
 import { CARS } from '../data/catalog.js';
 
 export const VERSION = 1;
@@ -26,12 +27,12 @@ export function newGame({ name, currency = 'USD', g = 'm', skin = 2, hairColor =
     virtual: { cards: {}, history: [], wagered: 0, returned: 0, n: 0 },
     home: { rental: 'studio', rent: 450, next: addMonths(t) }, bills: addMonths(t), houseIndex: 1, properties: [], vehicles: [], items: [], gym: null,
     businesses: [], company: { owned: false }, npcs: [], chats: {}, tips: [], lent: [], loans: [], love: { seek, partner: null, pool: [], ex: null },
-    events: { pending: [], log: [], cool: {}, queue: [], next: 0 }, ads: { day: 0, n: 0 }, grants: [], ended: null,
+    events: { pending: [], log: [], cool: {}, queue: [], next: 0 }, ads: { day: 0, n: 0 }, grants: [], ended: null, net: zero(), title: null,
   };
   s.id = 'g' + nid(s) + Math.abs(s.seed).toString(36);
   post(s, t, CFG.startBalance, 'Savings', 'Everything you have left');
   stk.initStocks(s); life.stockLot(s, t);
-  s.vehicles.push(life.makeCar(s, t, 10, 17, CARS.slice(0, 9)));
+  s.vehicles.push(life.makeCar(s, t, 10, 17, CARS.slice(0, 9))); s.vehicles[0].paid = life.carValue(s.vehicles[0]);
   for (const k of ['laptop', 'watch', 'tv']) s.items.push({ id: nid(s), kind: k });
   for (const l of [68, 55, 47, 36]) { const n = soc.addFriend(s, t, l + int(s, -5, 5)); if (l === 68) { n.gen = r2(range(s, 0.6, 0.95)); s.chats[n.id].push({ t, text: 'I heard what they did to you. Nobody who knows you believes a word of it. Call me.' }); n.unread = 1; } }
   virt.newCard(s, 'horse'); virt.newCard(s, 'dogs');
@@ -51,7 +52,7 @@ function settle(s, t) {
   due.sort((a, b) => a[0] - b[0]).forEach((x) => x[1]());
 }
 export function advance(s, t) {
-  if (s.ended || t <= s.simTo) return s;
+  if (s.ended || t <= s.simTo) return s; ensure(s, life.carValue);
   for (let h = Math.floor(s.simTo / HOUR) * HOUR + HOUR; h <= t; h += HOUR) {
     settle(s, h);
     biz.businessHour(s, h); stk.stocksHour(s);
@@ -59,10 +60,10 @@ export function advance(s, t) {
       life.lifeDaily(s, h); biz.businessDaily(s, h); stk.stocksDaily(s, h); fin.loansDaily(s, h); soc.socialDaily(s, h);
       mood(s, clamp((life.mindTarget(s, s.love.partner?.love ?? null) - s.mental) * 0.07, -2.5, 2.5));
     }
-    ev.eventsHour(s, h); crisis(s, h);
+    ev.eventsHour(s, h); retitle(s, h); crisis(s, h);
     if (s.ended) { s.simTo = h; return s; }
   }
-  settle(s, t); s.simTo = t; return s;
+  settle(s, t); retitle(s, t); s.simTo = t; return s;
 }
 
 const ACTIONS = {
@@ -108,9 +109,9 @@ export const actionTypes = Object.keys(ACTIONS);
 
 export function dispatch(s, a, t) {
   t = Math.max(t, s.simTo); advance(s, t);
-  if (s.ended) return no('This story has ended.');
+  if (s.ended) return no('This story has ended.'); ensure(s, life.carValue);
   if (!Object.hasOwn(ACTIONS, a?.type)) return no('Unknown action.');
-  const res = ACTIONS[a.type](s, t, a); crisis(s, t);
+  const res = ACTIONS[a.type](s, t, a); if (res.ok) retitle(s, t); crisis(s, t);
   return res;
 }
 // How much of a long break to leave out. Stories from before the faster clock continue from where they stood.

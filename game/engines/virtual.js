@@ -3,6 +3,7 @@ import { R, seeded, int, shuffle } from '../core/rng.js';
 import { M, r2, post, pay, mood, status, ok, no, nid } from '../core/state.js';
 import { bankroll, dailyLeft, countWager } from './betting.js';
 import { netWorth } from './finance.js';
+import { earn } from './career.js';
 
 const HORSES = ['Midnight Ledger', 'Saffron Sky', 'Quiet Thunder', 'Baroque', 'Copper Lane', 'Winterfold', 'Paper Crown', 'Old Lantern', 'Velvet Storm', 'Rook and Rye', 'Halfway Home', 'Tin Soldier', 'Juniper Jack', 'Lucky Tenant', 'Marble Lane', 'Second Wind'];
 const DOGS = ['Ballyroe Flash', 'Quickstep Tess', 'Grey Comet', 'Dashing Fern', 'Slaney Bolt', 'Sable Runner', 'Moonlit Mick', 'Swift Orla', 'Tullow Rocket', 'Pepperjack', 'Clover Dart', 'Inky Pace'];
@@ -29,7 +30,7 @@ function stakeUp(s, t, game, stake, label) {
 }
 function finish(s, t, game, stake, ret, label, share, info) {
   if (ret) post(s, t, ret, 'Virtual games', label);
-  s.virtual.returned = r2(s.virtual.returned + ret); s.virtual.n++;
+  earn(s, 'bets', ret - stake); s.virtual.returned = r2(s.virtual.returned + ret); s.virtual.n++;
   mood(s, ret > stake ? Math.min(1.5, 0.2 + share * 8) : ret < stake ? -Math.min(2, 0.15 + share * 8) : 0);
   s.virtual.history.unshift({ t, game, stake, ret, info });
   if (s.virtual.history.length > 50) s.virtual.history.length = 50;

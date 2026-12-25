@@ -77,7 +77,11 @@ Mind below 35: hair thins, friendships fade, anxiety events appear. Therapy cost
 | Pawnshop | 12% for 30 days, 50% of value | Item is confiscated |
 
 ## 13. Events
-Over 20 decision events. Each has a weight driven by current state, a cooldown, and choices that change money, relationships or future events. Unanswered events resolve themselves after 3 days.
+Over 25 decision events. Each has a weight driven by current state, a cooldown, and choices that change money, relationships or future events. Unanswered events resolve themselves after 3 days.
+
+**Story chapters** appear once each: Teodor's door log, lunch with Victor Sorn, the reporter, the board, and Sorn after the purchase. See section 24 of [the master prompt](00-MASTER-PROMPT.md).
+
+**Status title** (Alverçi, Qumarbaz, Uzaqgörən, CEO) follows the activity with the highest cumulative net earnings. Exact rule in section 28 there.
 
 ## 14. Rewarded ads
 500 per completed ad, credited only after the provider confirms. Capped at 3 per real day so ads do not replace the economy. Adjustable in `game/config.js`.

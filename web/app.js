@@ -4,6 +4,7 @@ import { net, now as realNow, init, syncTime, syncFeed, api } from './net.js';
 import { newGame, advance, dispatch, restNeeded } from './game/core/store.js';
 import { HOUR, DAY, gameTime } from './game/core/state.js';
 import { app, FN, esc, txt, money, signed, tone, toast, sheet, closeSheet, btn, fn, go, time, stat } from './ui/kit.js';
+import * as i18n from './i18n.js';
 import { icon, weather, sweetDefs } from './ui/art.js';
 import { home, homeTick } from './ui/home.js';
 import { betScreen, slipBar } from './ui/bet.js';
@@ -38,7 +39,7 @@ app.render = () => {
 };
 function top() {
   const s = app.s, t = now(), w = weather(t, s.tz);
-  $('top').innerHTML = `<div class="when"><b data-clock>${time(t)}</b><span>${new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} · ${w.kind} ${w.temp}°</span></div><button class="balance" ${go('bank/ledger')} aria-label="Balance ${money(s.balance)}"><span>Balance</span><b>${money(s.balance)}</b></button><button class="icon-btn bell" ${go('phone/alerts')} aria-label="Notifications">${icon('bell')}${s.unseen ? `<b class="dot">${Math.min(99, s.unseen)}</b>` : ''}</button>`;
+  $('top').innerHTML = `<div class="when"><b data-clock>${time(t)}</b><span>${i18n.day(t, { weekday: 'short', day: 'numeric', month: 'short' })} · ${w.kind} ${w.temp}°</span></div><button class="balance" ${go('bank/ledger')} aria-label="Balance ${money(s.balance)}"><span>Balance</span><b>${money(s.balance)}</b></button><button class="icon-btn bell" ${go('phone/alerts')} aria-label="Notifications">${icon('bell')}${s.unseen ? `<b class="dot">${Math.min(99, s.unseen)}</b>` : ''}</button>`;
 }
 app.go = (r) => { app.route = r; app.render(); if (r === 'phone/alerts' && app.s.unseen) app.act({ type: 'read', notes: 1 }, true); };
 
@@ -60,6 +61,7 @@ app.begin = async (o) => {
   seq = 0; seenNotes = app.s.notes.length; await store.save(app.s, seq); app.route = 'home'; app.render();
 };
 app.replace = async (state, at) => { app.s = state; seq = at; await store.trimJournal(1e15); rest(); await store.save(state, seq); app.render(); };
+FN.lang = async (l) => { if (app.s) await store.save(app.s, seq); i18n.choose(l); };
 app.now = now; app.refresh = refresh;
 Object.defineProperty(app, 'seq', { get: () => seq });
 
@@ -80,7 +82,7 @@ function refresh() {
 }
 function notify(s, prev) {
   const fresh = []; for (const n of s.notes) { if (n === prev) break; fresh.push(n); } if (!fresh.length) return;
-  if (document.hidden && window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification('Second Half', { body: txt(fresh[0].text).replace(/&#39;/g, "'"), icon: 'icon.svg', tag: 'sh' }));
+  if (document.hidden && window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification('Second Half', { body: i18n.translate(txt(fresh[0].text).replace(/&#39;/g, "'").replace(/&quot;/g, '"')), icon: 'icon.svg', tag: 'sh' }));
 }
 function snapshot(s) { return { t: s.simTo, bal: s.balance, in: { ...s.totals.in }, out: { ...s.totals.out }, ev: s.events.pending.length, hist: s.bets.stats.n }; }
 function awaySummary(a, s) {
@@ -113,6 +115,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 addEventListener('pagehide', () => app.s && store.save(app.s, seq));
 
 async function boot() {
+  await i18n.start();
   document.body.insertAdjacentHTML('beforeend', sweetDefs());
   // Two tabs would overwrite each other's progress, so only one may play.
   if (navigator.locks) { const got = await new Promise((ok) => { navigator.locks.request('second-half', { ifAvailable: true }, (l) => { ok(!!l); return l ? new Promise(() => {}) : null; }); }); if (!got) { $('stage').hidden = false; $('stage').innerHTML = '<div class="center"><h1>Already open</h1><p>Second Half is running in another tab. Close it, then reload this page.</p></div>'; return; } }

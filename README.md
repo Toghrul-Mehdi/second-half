@@ -16,6 +16,9 @@ Open http://localhost:8123.
 
 **On a phone in the same Wi-Fi:** start with the environment variable `HOST=0.0.0.0` and open `http://<computer's IP address>:8123`. Over plain http the phone cannot install the game or play it offline; browsers allow that only over https.
 
+## Languages
+Azerbaijani, English, Turkish and Russian. The first start follows the browser's language, or English if it is another one; the player can change it on the first screen or under Settings. Saves and the engine stay in English and texts are translated when shown (`web/i18n.js`, `web/lang/`), so switching also changes old messages. To add a language, add a file like `web/lang/tr.js` and list it in `LANGS`, `web/sw.js` and the tests. Names of people, teams, places and companies, and the four status titles, are not translated. The translations have not been checked by native readers yet.
+
 ## Test data and real data
 Without a key, matches, teams and results are invented and marked **Test data** on the betting screens. For real fixtures and odds, get a key from [The Odds API](https://the-odds-api.com) and set `ODDS_API_KEY`. The key stays on the server.
 
@@ -57,4 +60,4 @@ Every push to `main` runs the tests and publishes the game to GitHub Pages (`.gi
 - See [docs/05-ROADMAP.md](docs/05-ROADMAP.md) for what is still needed before a store release.
 
 ## Map
-`game/` rules, shared by phone and server · `web/` interface · `server/` online features and sports data · `tests/`, `tools/` · `docs/` design documents
+`game/` rules, shared by phone and server · `web/` interface · `server/` online features and sports data · `tests/`, `tools/` · `docs/` design documents, starting with [the master prompt](docs/00-MASTER-PROMPT.md)
