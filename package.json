@@ -1,0 +1,14 @@
+{
+  "name": "second-half",
+  "version": "0.1.0",
+  "description": "Life, betting and business simulator",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test \"tests/*.test.js\"",
+    "balance": "node tools/balance.js",
+    "build": "node tools/build.js"
+  }
+}

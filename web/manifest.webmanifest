@@ -1,0 +1,1 @@
+{ "name": "Second Half", "short_name": "Second Half", "start_url": "./", "display": "standalone", "orientation": "portrait", "background_color": "#0b0e2a", "theme_color": "#0b0e2a", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }
